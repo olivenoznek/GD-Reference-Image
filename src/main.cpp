@@ -7,8 +7,7 @@
 
 using namespace geode::prelude;
 
-// The image stays outside the level's object data. Touches are captured only
-// when move mode is enabled and the user touches the image itself.
+// Pantalla fija: el nodo se añade a la escena raíz, no a EditorUI ni a la cámara.
 class ReferenceImageLayer : public CCNode, public CCTouchDelegate {
 public:
     static ReferenceImageLayer* create(CCSprite* image) {
@@ -22,10 +21,7 @@ public:
     }
 
     bool initWithImage(CCSprite* image) {
-        if (!CCNode::init() || !image) {
-            return false;
-        }
-
+        if (!CCNode::init() || !image) return false;
         m_image = image;
         m_image->setID("gd-reference-image-sprite");
         this->addChild(m_image);
@@ -48,42 +44,24 @@ public:
     }
 
     bool ccTouchBegan(CCTouch* touch, CCEvent*) override {
-        if (!m_moveEnabled || !m_image || !m_image->isVisible()) {
-            return false;
-        }
-
+        if (!m_moveEnabled || !m_image || !m_image->isVisible()) return false;
         auto point = this->convertToNodeSpace(touch->getLocation());
-        if (!m_image->boundingBox().containsPoint(point)) {
-            return false;
-        }
-
+        if (!m_image->boundingBox().containsPoint(point)) return false;
         m_dragging = true;
         m_lastPoint = point;
         return true;
     }
 
     void ccTouchMoved(CCTouch* touch, CCEvent*) override {
-        if (!m_dragging || !m_image) {
-            return;
-        }
-
+        if (!m_dragging || !m_image) return;
         auto point = this->convertToNodeSpace(touch->getLocation());
-        auto delta = point - m_lastPoint;
-        m_image->setPosition(m_image->getPosition() + delta);
+        m_image->setPosition(m_image->getPosition() + (point - m_lastPoint));
         m_lastPoint = point;
     }
 
-    void ccTouchEnded(CCTouch*, CCEvent*) override {
-        m_dragging = false;
-    }
-
-    void ccTouchCancelled(CCTouch*, CCEvent*) override {
-        m_dragging = false;
-    }
-
-    CCSprite* getImage() const {
-        return m_image;
-    }
+    void ccTouchEnded(CCTouch*, CCEvent*) override { m_dragging = false; }
+    void ccTouchCancelled(CCTouch*, CCEvent*) override { m_dragging = false; }
+    CCSprite* getImage() const { return m_image; }
 
 private:
     CCSprite* m_image = nullptr;
@@ -94,76 +72,102 @@ private:
 
 class $modify(ReferenceEditorUI, EditorUI) {
     bool init(LevelEditorLayer* editorLayer) {
-        if (!EditorUI::init(editorLayer)) {
-            return false;
-        }
+        if (!EditorUI::init(editorLayer)) return false;
 
+        auto scene = CCDirector::get()->getRunningScene();
         auto winSize = CCDirector::get()->getWinSize();
+        if (!scene) return true;
 
-        auto menu = CCMenu::create();
-        menu->setPosition(CCPointZero);
-
-        auto buttonSprite = ButtonSprite::create(
-            "IMG",
-            40,
-            true,
-            "goldFont.fnt",
-            "GJ_button_01.png",
-            25.f,
-            0.7f
+        // Botón principal, ubicado en la zona izquierda donde el usuario señaló.
+        auto mainMenu = CCMenu::create();
+        mainMenu->setPosition(CCPointZero);
+        auto mainSprite = ButtonSprite::create(
+            "IMG", 40, true, "goldFont.fnt", "GJ_button_01.png", 25.f, 0.7f
         );
-
-        auto button = CCMenuItemSpriteExtra::create(
-            buttonSprite,
-            this,
-            menu_selector(ReferenceEditorUI::onPickImage)
+        auto mainButton = CCMenuItemSpriteExtra::create(
+            mainSprite, this, menu_selector(ReferenceEditorUI::onToggleControls)
         );
-        button->setPosition({winSize.width - 38.f, winSize.height - 42.f});
-        menu->addChild(button);
+        m_fields->m_mainButtonPosition = {
+            winSize.width * 0.12f, winSize.height * 0.78f
+        };
+        mainButton->setPosition(m_fields->m_mainButtonPosition);
+        mainMenu->addChild(mainButton);
+        scene->addChild(mainMenu, 100001);
+        m_fields->m_mainMenu = mainMenu;
 
-        auto controlsY = winSize.height - 105.f;
-        auto controlsStartX = winSize.width * 0.50f - 130.f;
-        this->addControl(menu, "Z+", {controlsStartX, controlsY},
+        // Opciones desplegables: ocultas hasta pulsar IMG.
+        auto controlsMenu = CCMenu::create();
+        controlsMenu->setPosition(CCPointZero);
+        auto startX = m_fields->m_mainButtonPosition.x + 92.f;
+        auto rowY = m_fields->m_mainButtonPosition.y;
+        auto colGap = 82.f;
+        auto rowGap = 48.f;
+
+        this->addControl(controlsMenu, "AÑADIR", {startX, rowY},
+                         menu_selector(ReferenceEditorUI::onPickImage));
+        this->addControl(controlsMenu, "Z+", {startX + colGap, rowY},
                          menu_selector(ReferenceEditorUI::onZoomIn));
-        this->addControl(menu, "Z-", {controlsStartX + 52.f, controlsY},
+        this->addControl(controlsMenu, "Z-", {startX + colGap * 2.f, rowY},
                          menu_selector(ReferenceEditorUI::onZoomOut));
-        this->addControl(menu, "O+", {controlsStartX + 104.f, controlsY},
+        this->addControl(controlsMenu, "O+", {startX + colGap * 3.f, rowY},
                          menu_selector(ReferenceEditorUI::onOpacityUp));
-        this->addControl(menu, "O-", {controlsStartX + 156.f, controlsY},
+        this->addControl(controlsMenu, "O-", {startX, rowY - rowGap},
                          menu_selector(ReferenceEditorUI::onOpacityDown));
-        this->addControl(menu, "X", {controlsStartX + 208.f, controlsY},
+        this->addControl(controlsMenu, "MOVER", {startX + colGap, rowY - rowGap},
+                         menu_selector(ReferenceEditorUI::onToggleMove));
+        this->addControl(controlsMenu, "X", {startX + colGap * 2.f, rowY - rowGap},
                          menu_selector(ReferenceEditorUI::onRemoveImage));
 
-        m_fields->m_moveButtonSprite = ButtonSprite::create(
-            "MOVER", 30, true, "goldFont.fnt", "GJ_button_01.png", 22.f, 0.62f
-        );
-        m_fields->m_moveButtonSprite->setColor(ccc3(170, 170, 170));
-        auto moveButton = CCMenuItemSpriteExtra::create(
-            m_fields->m_moveButtonSprite,
-            this,
-            menu_selector(ReferenceEditorUI::onToggleMove)
-        );
-        moveButton->setPosition({controlsStartX + 260.f, controlsY});
-        menu->addChild(moveButton);
+        controlsMenu->setVisible(false);
+        scene->addChild(controlsMenu, 100002);
+        m_fields->m_controlsMenu = controlsMenu;
 
-        this->addChild(menu, 10000);
         return true;
+    }
+
+    void onExit() override {
+        if (m_fields->m_mainMenu) {
+            m_fields->m_mainMenu->removeFromParent();
+            m_fields->m_mainMenu = nullptr;
+        }
+        if (m_fields->m_controlsMenu) {
+            m_fields->m_controlsMenu->removeFromParent();
+            m_fields->m_controlsMenu = nullptr;
+        }
+        EditorUI::onExit();
     }
 
     void addControl(CCMenu* menu, char const* label, CCPoint position,
                     SEL_MenuHandler callback) {
         auto sprite = ButtonSprite::create(
-            label, 30, true, "goldFont.fnt", "GJ_button_01.png", 22.f, 0.62f
+            label, 30, true, "goldFont.fnt", "GJ_button_01.png", 22.f, 0.52f
         );
         auto item = CCMenuItemSpriteExtra::create(sprite, this, callback);
         item->setPosition(position);
         menu->addChild(item);
+        if (std::string(label) == "MOVER") {
+            m_fields->m_moveButtonSprite = sprite;
+            sprite->setColor(ccc3(170, 170, 170));
+        }
+    }
+
+    CCNode* getOverlayRoot() {
+        return CCDirector::get()->getRunningScene();
     }
 
     ReferenceImageLayer* getReferenceLayer() {
-        return typeinfo_cast<ReferenceImageLayer*>(
-            this->getChildByID("gd-reference-image-overlay")
-        );
+        auto root = this->getOverlayRoot();
+        return root ? typeinfo_cast<ReferenceImageLayer*>(
+            root->getChildByID("gd-reference-image-overlay")
+        ) : nullptr;
+    }
+
+    void onToggleControls(CCObject*) {
+        if (m_fields->m_controlsMenu) {
+            m_fields->m_controlsMenu->setVisible(
+                !m_fields->m_controlsMenu->isVisible()
+            );
+        }
     }
 
     void onToggleMove(CCObject*) {
@@ -184,17 +188,15 @@ class $modify(ReferenceEditorUI, EditorUI) {
 
     void onZoomIn(CCObject*) {
         if (auto layer = this->getReferenceLayer()) {
-            if (auto image = layer->getImage()) {
+            if (auto image = layer->getImage())
                 image->setScale(std::min(image->getScale() * 1.15f, 5.f));
-            }
         }
     }
 
     void onZoomOut(CCObject*) {
         if (auto layer = this->getReferenceLayer()) {
-            if (auto image = layer->getImage()) {
+            if (auto image = layer->getImage())
                 image->setScale(std::max(image->getScale() / 1.15f, 0.05f));
-            }
         }
     }
 
@@ -219,69 +221,54 @@ class $modify(ReferenceEditorUI, EditorUI) {
     }
 
     void onRemoveImage(CCObject*) {
-        if (auto layer = this->getReferenceLayer()) {
-            layer->removeFromParent();
-        }
+        if (auto layer = this->getReferenceLayer()) layer->removeFromParent();
+        m_fields->m_moveMode = false;
+        if (m_fields->m_moveButtonSprite)
+            m_fields->m_moveButtonSprite->setColor(ccc3(170, 170, 170));
     }
 
     void onPickImage(CCObject*) {
         file::FilePickOptions options;
-        options.filters.push_back({
-            "Imágenes",
-            {"*.png", "*.jpg", "*.jpeg", "*.webp"}
-        });
-
+        options.filters.push_back({"Imágenes", {"*.png", "*.jpg", "*.jpeg", "*.webp"}});
         Ref<ReferenceEditorUI> self(this);
 
         async::spawn(
             file::pick(file::PickMode::OpenFile, options),
             [self](file::PickResult result) {
-                if (!self || !result) {
-                    return;
-                }
-
+                if (!self || !result) return;
                 auto selectedPath = result.unwrap();
-                if (!selectedPath) {
-                    return;
-                }
+                if (!selectedPath) return;
 
                 auto image = CCSprite::create(selectedPath->string().c_str());
                 if (!image) {
-                    Notification::create(
-                        "No se pudo cargar la imagen",
-                        NotificationIcon::Error
-                    )->show();
+                    Notification::create("No se pudo cargar la imagen",
+                                         NotificationIcon::Error)->show();
                     return;
                 }
 
-                if (auto previous = self->getChildByID("gd-reference-image-overlay")) {
+                auto root = self->getOverlayRoot();
+                if (!root) return;
+                if (auto previous = root->getChildByID("gd-reference-image-overlay"))
                     previous->removeFromParent();
-                }
 
                 auto winSize = CCDirector::get()->getWinSize();
                 auto imageSize = image->getContentSize();
-                if (imageSize.width <= 0.f || imageSize.height <= 0.f) {
-                    return;
-                }
+                if (imageSize.width <= 0.f || imageSize.height <= 0.f) return;
 
                 auto scale = std::min({
                     1.f,
                     (winSize.width * 0.72f) / imageSize.width,
                     (winSize.height * 0.72f) / imageSize.height
                 });
-
                 image->setScale(scale);
                 image->setOpacity(220);
                 image->setPosition(winSize / 2.f);
 
                 auto layer = ReferenceImageLayer::create(image);
-                if (!layer) {
-                    return;
-                }
-
+                if (!layer) return;
                 layer->setMoveEnabled(self->m_fields->m_moveMode);
                 layer->setID("gd-reference-image-overlay");
-                self->addChild(layer, 900);
+                root->addChild(layer, 100000);
             }
         );
     }
@@ -290,6 +277,9 @@ public:
     struct Fields {
         bool m_moveMode = false;
         ButtonSprite* m_moveButtonSprite = nullptr;
+        CCMenu* m_mainMenu = nullptr;
+        CCMenu* m_controlsMenu = nullptr;
+        CCPoint m_mainButtonPosition = CCPointZero;
     };
 };
 

@@ -34,64 +34,6 @@ public:
     }
 
 
-    void onEnterTransitionDidFinish() override {
-        EditorUI::onEnterTransitionDidFinish();
-        this->setupReferenceMenus();
-    }
-
-    void setupReferenceMenus() {
-        if (m_fields->m_mainMenu || m_fields->m_controlsMenu) return;
-
-        auto winSize = CCDirector::get()->getWinSize();
-        auto sceneRoot = CCDirector::get()->getRunningScene();
-        if (!sceneRoot) return;
-
-        auto mainMenu = CCMenu::create();
-        mainMenu->setID("gd-reference-main-menu");
-        mainMenu->setPosition(CCPointZero);
-        auto mainSprite = ButtonSprite::create(
-            "IMG", 40, true, "goldFont.fnt", "GJ_button_01.png", 25.f, 0.7f
-        );
-        auto mainButton = CCMenuItemSpriteExtra::create(
-            mainSprite, this, menu_selector(ReferenceEditorUI::onToggleControls)
-        );
-        m_fields->m_mainButtonPosition = CCPoint(
-            winSize.width * 0.12f, winSize.height * 0.78f
-        );
-        mainButton->setPosition(m_fields->m_mainButtonPosition);
-        mainMenu->addChild(mainButton);
-        sceneRoot->addChild(mainMenu, 100002);
-        mainMenu->setVisible(true);
-        m_fields->m_mainMenu = mainMenu;
-
-        auto controlsMenu = CCMenu::create();
-        controlsMenu->setPosition(CCPointZero);
-        controlsMenu->setID("gd-reference-controls-menu");
-        auto startX = m_fields->m_mainButtonPosition.x;
-        auto rowY = m_fields->m_mainButtonPosition.y - 58.f;
-        auto colGap = 92.f;
-        auto rowGap = 48.f;
-
-        this->addControl(controlsMenu, "AÑADIR", {startX, rowY},
-                         menu_selector(ReferenceEditorUI::onPickImage));
-        this->addControl(controlsMenu, "Z+", {startX + colGap, rowY},
-                         menu_selector(ReferenceEditorUI::onZoomIn));
-        this->addControl(controlsMenu, "Z-", {startX + colGap * 2.f, rowY},
-                         menu_selector(ReferenceEditorUI::onZoomOut));
-        this->addControl(controlsMenu, "O+", {startX + colGap * 3.f, rowY},
-                         menu_selector(ReferenceEditorUI::onOpacityUp));
-        this->addControl(controlsMenu, "O-", {startX, rowY - rowGap},
-                         menu_selector(ReferenceEditorUI::onOpacityDown));
-        this->addControl(controlsMenu, "MOVER", {startX + colGap, rowY - rowGap},
-                         menu_selector(ReferenceEditorUI::onToggleMove));
-        this->addControl(controlsMenu, "X", {startX + colGap * 2.f, rowY - rowGap},
-                         menu_selector(ReferenceEditorUI::onRemoveImage));
-
-        controlsMenu->setVisible(false);
-        sceneRoot->addChild(controlsMenu, 100001);
-        m_fields->m_controlsMenu = controlsMenu;
-    }
-
     void onExit() override {
         CCTouchDispatcher::get()->removeDelegate(this);
         CCNode::onExit();
@@ -158,6 +100,64 @@ class $modify(ReferenceEditorUI, EditorUI) {
         if (!EditorUI::init(editorLayer)) return false;
 
         return true;
+    }
+
+    void onEnterTransitionDidFinish() override {
+        EditorUI::onEnterTransitionDidFinish();
+        this->setupReferenceMenus();
+    }
+
+    void setupReferenceMenus() {
+        if (m_fields->m_mainMenu || m_fields->m_controlsMenu) return;
+
+        auto winSize = CCDirector::get()->getWinSize();
+        auto sceneRoot = CCDirector::get()->getRunningScene();
+        if (!sceneRoot) return;
+
+        auto mainMenu = CCMenu::create();
+        mainMenu->setID("gd-reference-main-menu");
+        mainMenu->setPosition(CCPointZero);
+        auto mainSprite = ButtonSprite::create(
+            "IMG", 40, true, "goldFont.fnt", "GJ_button_01.png", 25.f, 0.7f
+        );
+        auto mainButton = CCMenuItemSpriteExtra::create(
+            mainSprite, this, menu_selector(ReferenceEditorUI::onToggleControls)
+        );
+        m_fields->m_mainButtonPosition = CCPoint(
+            winSize.width * 0.12f, winSize.height * 0.78f
+        );
+        mainButton->setPosition(m_fields->m_mainButtonPosition);
+        mainMenu->addChild(mainButton);
+        sceneRoot->addChild(mainMenu, 100002);
+        mainMenu->setVisible(true);
+        m_fields->m_mainMenu = mainMenu;
+
+        auto controlsMenu = CCMenu::create();
+        controlsMenu->setPosition(CCPointZero);
+        controlsMenu->setID("gd-reference-controls-menu");
+        auto startX = m_fields->m_mainButtonPosition.x;
+        auto rowY = m_fields->m_mainButtonPosition.y - 58.f;
+        auto colGap = 92.f;
+        auto rowGap = 48.f;
+
+        this->addControl(controlsMenu, "AÑADIR", {startX, rowY},
+                         menu_selector(ReferenceEditorUI::onPickImage));
+        this->addControl(controlsMenu, "Z+", {startX + colGap, rowY},
+                         menu_selector(ReferenceEditorUI::onZoomIn));
+        this->addControl(controlsMenu, "Z-", {startX + colGap * 2.f, rowY},
+                         menu_selector(ReferenceEditorUI::onZoomOut));
+        this->addControl(controlsMenu, "O+", {startX + colGap * 3.f, rowY},
+                         menu_selector(ReferenceEditorUI::onOpacityUp));
+        this->addControl(controlsMenu, "O-", {startX, rowY - rowGap},
+                         menu_selector(ReferenceEditorUI::onOpacityDown));
+        this->addControl(controlsMenu, "MOVER", {startX + colGap, rowY - rowGap},
+                         menu_selector(ReferenceEditorUI::onToggleMove));
+        this->addControl(controlsMenu, "X", {startX + colGap * 2.f, rowY - rowGap},
+                         menu_selector(ReferenceEditorUI::onRemoveImage));
+
+        controlsMenu->setVisible(false);
+        sceneRoot->addChild(controlsMenu, 100001);
+        m_fields->m_controlsMenu = controlsMenu;
     }
 
     void onExit() override {

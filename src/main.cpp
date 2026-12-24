@@ -65,8 +65,7 @@ public:
 
         auto scene = CCDirector::get()->getRunningScene();
         auto worldPoint = touch->getLocation();
-        if (isTouchOverMenu(scene, "gd-reference-main-menu", worldPoint) ||
-            isTouchOverMenu(scene, "gd-reference-controls-menu", worldPoint)) {
+        if (isTouchOverMenu(scene, "gd-reference-controls-menu", worldPoint)) {
             return false;
         }
 
@@ -99,52 +98,30 @@ class $modify(ReferenceEditorUI, EditorUI) {
     bool init(LevelEditorLayer* editorLayer) {
         if (!EditorUI::init(editorLayer)) return false;
 
-        return true;
-    }
+        // Añadir IMG al menú nativo que usa el editor para sus botones.
+        auto editorButtons = this->getChildByID("editor-buttons-menu");
+        if (!editorButtons) {
+            log::error("GD Reference Image: no se encontró editor-buttons-menu");
+            return true;
+        }
 
-    void onEnter() override {
-        EditorUI::onEnter();
-        // EditorUI puede añadirse a una escena que ya terminó su transición.
-        // Por eso no dependemos únicamente de onEnterTransitionDidFinish.
-        this->setupReferenceMenus();
-    }
-
-    void onEnterTransitionDidFinish() override {
-        EditorUI::onEnterTransitionDidFinish();
-        // Segundo intento por si la escena aún no estaba disponible en onEnter.
-        this->setupReferenceMenus();
-    }
-
-    void setupReferenceMenus() {
-        if (m_fields->m_mainMenu || m_fields->m_controlsMenu) return;
-
-        auto winSize = CCDirector::get()->getWinSize();
-        auto sceneRoot = CCDirector::get()->getRunningScene();
-        if (!sceneRoot) return;
-
-        auto mainMenu = CCMenu::create();
-        mainMenu->setID("gd-reference-main-menu");
-        mainMenu->setPosition(CCPointZero);
         auto mainSprite = ButtonSprite::create(
             "IMG", 40, true, "goldFont.fnt", "GJ_button_01.png", 25.f, 0.7f
         );
         auto mainButton = CCMenuItemSpriteExtra::create(
             mainSprite, this, menu_selector(ReferenceEditorUI::onToggleControls)
         );
-        m_fields->m_mainButtonPosition = CCPoint(
-            winSize.width * 0.12f, winSize.height * 0.78f
-        );
-        mainButton->setPosition(m_fields->m_mainButtonPosition);
-        mainMenu->addChild(mainButton);
-        sceneRoot->addChild(mainMenu, 100002);
-        mainMenu->setVisible(true);
-        m_fields->m_mainMenu = mainMenu;
+        mainButton->setID("gd-reference-main-button");
+        editorButtons->addChild(mainButton);
+        editorButtons->updateLayout();
+        m_fields->m_mainButton = mainButton;
 
+        auto winSize = CCDirector::get()->getWinSize();
         auto controlsMenu = CCMenu::create();
         controlsMenu->setPosition(CCPointZero);
         controlsMenu->setID("gd-reference-controls-menu");
-        auto startX = m_fields->m_mainButtonPosition.x;
-        auto rowY = m_fields->m_mainButtonPosition.y - 58.f;
+        auto startX = winSize.width * 0.12f;
+        auto rowY = winSize.height * 0.78f - 58.f;
         auto colGap = 92.f;
         auto rowGap = 48.f;
 
@@ -164,20 +141,17 @@ class $modify(ReferenceEditorUI, EditorUI) {
                          menu_selector(ReferenceEditorUI::onRemoveImage));
 
         controlsMenu->setVisible(false);
-        sceneRoot->addChild(controlsMenu, 100001);
+        this->addChild(controlsMenu, 1000);
         m_fields->m_controlsMenu = controlsMenu;
+        return true;
     }
 
-    void onExit() override {
-        if (m_fields->m_mainMenu) {
-            m_fields->m_mainMenu->removeFromParent();
-            m_fields->m_mainMenu = nullptr;
-        }
-        if (m_fields->m_controlsMenu) {
-            m_fields->m_controlsMenu->removeFromParent();
-            m_fields->m_controlsMenu = nullptr;
-        }
-        EditorUI::onExit();
+    void showUI(bool isActive) {
+        EditorUI::showUI(isActive);
+        if (m_fields->m_mainButton)
+            m_fields->m_mainButton->setVisible(isActive);
+        if (m_fields->m_controlsMenu)
+            m_fields->m_controlsMenu->setVisible(isActive && m_fields->m_controlsOpen);
     }
 
     void addControl(CCMenu* menu, char const* label, CCPoint position,
@@ -206,11 +180,9 @@ class $modify(ReferenceEditorUI, EditorUI) {
     }
 
     void onToggleControls(CCObject*) {
-        if (m_fields->m_controlsMenu) {
-            m_fields->m_controlsMenu->setVisible(
-                !m_fields->m_controlsMenu->isVisible()
-            );
-        }
+        m_fields->m_controlsOpen = !m_fields->m_controlsOpen;
+        if (m_fields->m_controlsMenu)
+            m_fields->m_controlsMenu->setVisible(m_fields->m_controlsOpen);
     }
 
     void onToggleMove(CCObject*) {
@@ -311,7 +283,8 @@ class $modify(ReferenceEditorUI, EditorUI) {
                 if (!layer) return;
                 layer->setMoveEnabled(self->m_fields->m_moveMode);
                 layer->setID("gd-reference-image-overlay");
-                root->addChild(layer, 100000);
+                // La referencia queda detrás de la interfaz del editor.
+                root->addChild(layer, 0);
             }
         );
     }
@@ -320,9 +293,9 @@ public:
     struct Fields {
         bool m_moveMode = false;
         ButtonSprite* m_moveButtonSprite = nullptr;
-        CCMenu* m_mainMenu = nullptr;
+        CCMenuItemSpriteExtra* m_mainButton = nullptr;
         CCMenu* m_controlsMenu = nullptr;
-        CCPoint m_mainButtonPosition = CCPointZero;
+        bool m_controlsOpen = false;
     };
 };
 

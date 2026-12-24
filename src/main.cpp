@@ -102,8 +102,16 @@ class $modify(ReferenceEditorUI, EditorUI) {
         return true;
     }
 
+    void onEnter() override {
+        EditorUI::onEnter();
+        // EditorUI puede añadirse a una escena que ya terminó su transición.
+        // Por eso no dependemos únicamente de onEnterTransitionDidFinish.
+        this->setupReferenceMenus();
+    }
+
     void onEnterTransitionDidFinish() override {
         EditorUI::onEnterTransitionDidFinish();
+        // Segundo intento por si la escena aún no estaba disponible en onEnter.
         this->setupReferenceMenus();
     }
 

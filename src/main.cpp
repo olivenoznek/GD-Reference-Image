@@ -34,7 +34,7 @@ public:
 
     void onEnter() override {
         CCNode::onEnter();
-        CCTouchDispatcher::get()->addTargetedDelegate(this, -500, true);
+        CCTouchDispatcher::get()->addTargetedDelegate(this, 0, true);
     }
 
     void onExit() override {
@@ -115,27 +115,29 @@ class $modify(ReferenceEditorUI, EditorUI) {
         button->setPosition({winSize.width - 38.f, winSize.height - 42.f});
         menu->addChild(button);
 
-        // Compact reference controls: zoom, opacity and remove.
-        this->addControl(menu, "Z+", {winSize.width - 145.f, winSize.height - 88.f},
+        // Put the reference controls in a visible row below the top toolbar.
+        // Keeping them away from the right-side editor buttons avoids overlap.
+        auto controlsY = winSize.height - 105.f;
+        auto controlsStartX = winSize.width * 0.50f - 105.f;
+        this->addControl(menu, "Z+", {controlsStartX, controlsY},
                          menu_selector(ReferenceEditorUI::onZoomIn));
-        this->addControl(menu, "Z-", {winSize.width - 105.f, winSize.height - 88.f},
+        this->addControl(menu, "Z-", {controlsStartX + 52.f, controlsY},
                          menu_selector(ReferenceEditorUI::onZoomOut));
-        this->addControl(menu, "O+", {winSize.width - 65.f, winSize.height - 88.f},
+        this->addControl(menu, "O+", {controlsStartX + 104.f, controlsY},
                          menu_selector(ReferenceEditorUI::onOpacityUp));
-        this->addControl(menu, "O-", {winSize.width - 25.f, winSize.height - 88.f},
+        this->addControl(menu, "O-", {controlsStartX + 156.f, controlsY},
                          menu_selector(ReferenceEditorUI::onOpacityDown));
-
-        this->addControl(menu, "X", {winSize.width - 38.f, winSize.height - 130.f},
+        this->addControl(menu, "X", {controlsStartX + 208.f, controlsY},
                          menu_selector(ReferenceEditorUI::onRemoveImage));
 
-        this->addChild(menu, 1000);
+        this->addChild(menu, 10000);
         return true;
     }
 
     void addControl(CCMenu* menu, char const* label, CCPoint position,
                     SEL_MenuHandler callback) {
         auto sprite = ButtonSprite::create(
-            label, 28, true, "goldFont.fnt", "GJ_button_01.png", 20.f, 0.55f
+            label, 30, true, "goldFont.fnt", "GJ_button_01.png", 22.f, 0.62f
         );
         auto item = CCMenuItemSpriteExtra::create(sprite, this, callback);
         item->setPosition(position);

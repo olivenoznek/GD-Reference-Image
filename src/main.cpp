@@ -7,6 +7,85 @@
 
 using namespace geode::prelude;
 
+// A separate UI node keeps the reference image out of the level's object data.
+// It also captures touches only when the user touches the image itself.
+class ReferenceImageLayer : public CCNode, public CCTouchDelegate {
+public:
+    static ReferenceImageLayer* create(CCSprite* image) {
+        auto ret = new ReferenceImageLayer();
+        if (ret && ret->initWithImage(image)) {
+            ret->autorelease();
+            return ret;
+        }
+        CC_SAFE_DELETE(ret);
+        return nullptr;
+    }
+
+    bool initWithImage(CCSprite* image) {
+        if (!CCNode::init() || !image) {
+            return false;
+        }
+
+        m_image = image;
+        m_image->setID("gd-reference-image-sprite");
+        this->addChild(m_image);
+        return true;
+    }
+
+    void onEnter() override {
+        CCNode::onEnter();
+        CCTouchDispatcher::get()->addTargetedDelegate(this, -500, true);
+    }
+
+    void onExit() override {
+        CCTouchDispatcher::get()->removeDelegate(this);
+        CCNode::onExit();
+    }
+
+    bool ccTouchBegan(CCTouch* touch, CCEvent*) override {
+        if (!m_image || !m_image->isVisible()) {
+            return false;
+        }
+
+        auto point = this->convertToNodeSpace(touch->getLocation());
+        if (!m_image->boundingBox().containsPoint(point)) {
+            return false;
+        }
+
+        m_dragging = true;
+        m_lastPoint = point;
+        return true;
+    }
+
+    void ccTouchMoved(CCTouch* touch, CCEvent*) override {
+        if (!m_dragging || !m_image) {
+            return;
+        }
+
+        auto point = this->convertToNodeSpace(touch->getLocation());
+        auto delta = point - m_lastPoint;
+        m_image->setPosition(m_image->getPosition() + delta);
+        m_lastPoint = point;
+    }
+
+    void ccTouchEnded(CCTouch*, CCEvent*) override {
+        m_dragging = false;
+    }
+
+    void ccTouchCancelled(CCTouch*, CCEvent*) override {
+        m_dragging = false;
+    }
+
+    CCSprite* getImage() const {
+        return m_image;
+    }
+
+private:
+    CCSprite* m_image = nullptr;
+    CCPoint m_lastPoint = CCPointZero;
+    bool m_dragging = false;
+};
+
 class $modify(ReferenceEditorUI, EditorUI) {
     bool init(LevelEditorLayer* editorLayer) {
         if (!EditorUI::init(editorLayer)) {
@@ -34,11 +113,81 @@ class $modify(ReferenceEditorUI, EditorUI) {
             menu_selector(ReferenceEditorUI::onPickImage)
         );
         button->setPosition({winSize.width - 38.f, winSize.height - 42.f});
-
         menu->addChild(button);
-        this->addChild(menu, 1000);
 
+        // Compact reference controls: zoom, opacity and remove.
+        this->addControl(menu, "Z+", {winSize.width - 145.f, winSize.height - 88.f},
+                         menu_selector(ReferenceEditorUI::onZoomIn));
+        this->addControl(menu, "Z-", {winSize.width - 105.f, winSize.height - 88.f},
+                         menu_selector(ReferenceEditorUI::onZoomOut));
+        this->addControl(menu, "O+", {winSize.width - 65.f, winSize.height - 88.f},
+                         menu_selector(ReferenceEditorUI::onOpacityUp));
+        this->addControl(menu, "O-", {winSize.width - 25.f, winSize.height - 88.f},
+                         menu_selector(ReferenceEditorUI::onOpacityDown));
+
+        this->addControl(menu, "X", {winSize.width - 38.f, winSize.height - 130.f},
+                         menu_selector(ReferenceEditorUI::onRemoveImage));
+
+        this->addChild(menu, 1000);
         return true;
+    }
+
+    void addControl(CCMenu* menu, char const* label, CCPoint position,
+                    SEL_MenuHandler callback) {
+        auto sprite = ButtonSprite::create(
+            label, 28, true, "goldFont.fnt", "GJ_button_01.png", 20.f, 0.55f
+        );
+        auto item = CCMenuItemSpriteExtra::create(sprite, this, callback);
+        item->setPosition(position);
+        menu->addChild(item);
+    }
+
+    ReferenceImageLayer* getReferenceLayer() {
+        return typeinfo_cast<ReferenceImageLayer*>(
+            this->getChildByID("gd-reference-image-overlay")
+        );
+    }
+
+    void onZoomIn(CCObject*) {
+        if (auto layer = this->getReferenceLayer()) {
+            if (auto image = layer->getImage()) {
+                image->setScale(std::min(image->getScale() * 1.15f, 5.f));
+            }
+        }
+    }
+
+    void onZoomOut(CCObject*) {
+        if (auto layer = this->getReferenceLayer()) {
+            if (auto image = layer->getImage()) {
+                image->setScale(std::max(image->getScale() / 1.15f, 0.05f));
+            }
+        }
+    }
+
+    void onOpacityUp(CCObject*) {
+        if (auto layer = this->getReferenceLayer()) {
+            if (auto image = layer->getImage()) {
+                image->setOpacity(static_cast<GLubyte>(
+                    std::min(255, static_cast<int>(image->getOpacity()) + 20)
+                ));
+            }
+        }
+    }
+
+    void onOpacityDown(CCObject*) {
+        if (auto layer = this->getReferenceLayer()) {
+            if (auto image = layer->getImage()) {
+                image->setOpacity(static_cast<GLubyte>(
+                    std::max(25, static_cast<int>(image->getOpacity()) - 20)
+                ));
+            }
+        }
+    }
+
+    void onRemoveImage(CCObject*) {
+        if (auto layer = this->getReferenceLayer()) {
+            layer->removeFromParent();
+        }
     }
 
     void onPickImage(CCObject*) {
@@ -77,27 +226,27 @@ class $modify(ReferenceEditorUI, EditorUI) {
 
                 auto winSize = CCDirector::get()->getWinSize();
                 auto imageSize = image->getContentSize();
-
                 if (imageSize.width <= 0.f || imageSize.height <= 0.f) {
                     return;
                 }
 
-                auto maxWidth = winSize.width * 0.72f;
-                auto maxHeight = winSize.height * 0.72f;
                 auto scale = std::min({
                     1.f,
-                    maxWidth / imageSize.width,
-                    maxHeight / imageSize.height
+                    (winSize.width * 0.72f) / imageSize.width,
+                    (winSize.height * 0.72f) / imageSize.height
                 });
 
-                image->setID("gd-reference-image-overlay");
                 image->setScale(scale);
-                image->setOpacity(160);
+                image->setOpacity(220);
                 image->setPosition(winSize / 2.f);
 
-                // This sprite is attached only to the editor UI, not to the
-                // level's object layer, so it is never saved with the level.
-                self->addChild(image, 900);
+                auto layer = ReferenceImageLayer::create(image);
+                if (!layer) {
+                    return;
+                }
+
+                layer->setID("gd-reference-image-overlay");
+                self->addChild(layer, 900);
             }
         );
     }

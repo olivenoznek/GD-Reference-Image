@@ -74,9 +74,7 @@ class $modify(ReferenceEditorUI, EditorUI) {
     bool init(LevelEditorLayer* editorLayer) {
         if (!EditorUI::init(editorLayer)) return false;
 
-        auto scene = CCDirector::get()->getRunningScene();
         auto winSize = CCDirector::get()->getWinSize();
-        if (!scene) return true;
 
         // Botón principal, ubicado en la zona izquierda donde el usuario señaló.
         auto mainMenu = CCMenu::create();
@@ -92,7 +90,8 @@ class $modify(ReferenceEditorUI, EditorUI) {
         );
         mainButton->setPosition(m_fields->m_mainButtonPosition);
         mainMenu->addChild(mainButton);
-        scene->addChild(mainMenu, 100001);
+        this->addChild(mainMenu, 10000);
+        mainMenu->setVisible(true);
         m_fields->m_mainMenu = mainMenu;
 
         // Opciones desplegables: ocultas hasta pulsar IMG.
@@ -119,7 +118,7 @@ class $modify(ReferenceEditorUI, EditorUI) {
                          menu_selector(ReferenceEditorUI::onRemoveImage));
 
         controlsMenu->setVisible(false);
-        scene->addChild(controlsMenu, 100002);
+        this->addChild(controlsMenu, 10001);
         m_fields->m_controlsMenu = controlsMenu;
 
         return true;

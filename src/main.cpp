@@ -87,9 +87,9 @@ class $modify(ReferenceEditorUI, EditorUI) {
         auto mainButton = CCMenuItemSpriteExtra::create(
             mainSprite, this, menu_selector(ReferenceEditorUI::onToggleControls)
         );
-        m_fields->m_mainButtonPosition = {
+        m_fields->m_mainButtonPosition = CCPoint(
             winSize.width * 0.12f, winSize.height * 0.78f
-        };
+        );
         mainButton->setPosition(m_fields->m_mainButtonPosition);
         mainMenu->addChild(mainButton);
         scene->addChild(mainMenu, 100001);

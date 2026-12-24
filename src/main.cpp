@@ -137,7 +137,7 @@ class $modify(ReferenceEditorUI, EditorUI) {
         m_fields->m_moveButtonSprite = ButtonSprite::create(
             "MOVER", 30, true, "goldFont.fnt", "GJ_button_01.png", 22.f, 0.62f
         );
-        m_moveButtonSprite->setColor(ccc3(170, 170, 170));
+        m_fields->m_moveButtonSprite->setColor(ccc3(170, 170, 170));
         auto moveButton = CCMenuItemSpriteExtra::create(
             m_fields->m_moveButtonSprite,
             this,

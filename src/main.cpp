@@ -43,9 +43,33 @@ public:
         m_dragging = false;
     }
 
+    bool isTouchOverMenu(CCNode* scene, char const* menuID, CCPoint worldPoint) {
+        auto menu = scene ? scene->getChildByID(menuID) : nullptr;
+        if (!menu || !menu->isVisible()) return false;
+
+        auto localPoint = menu->convertToNodeSpace(worldPoint);
+        auto children = menu->getChildren();
+        for (unsigned int i = 0; children && i < children->count(); ++i) {
+            auto child = static_cast<CCNode*>(children->objectAtIndex(i));
+            if (child && child->isVisible() &&
+                child->boundingBox().containsPoint(localPoint)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     bool ccTouchBegan(CCTouch* touch, CCEvent*) override {
         if (!m_moveEnabled || !m_image || !m_image->isVisible()) return false;
-        auto point = this->convertToNodeSpace(touch->getLocation());
+
+        auto scene = CCDirector::get()->getRunningScene();
+        auto worldPoint = touch->getLocation();
+        if (isTouchOverMenu(scene, "gd-reference-main-menu", worldPoint) ||
+            isTouchOverMenu(scene, "gd-reference-controls-menu", worldPoint)) {
+            return false;
+        }
+
+        auto point = this->convertToNodeSpace(worldPoint);
         if (!m_image->boundingBox().containsPoint(point)) return false;
         m_dragging = true;
         m_lastPoint = point;
@@ -77,7 +101,11 @@ class $modify(ReferenceEditorUI, EditorUI) {
         auto winSize = CCDirector::get()->getWinSize();
 
         // Botón principal, ubicado en la zona izquierda donde el usuario señaló.
+        auto sceneRoot = CCDirector::get()->getRunningScene();
+        if (!sceneRoot) return false;
+
         auto mainMenu = CCMenu::create();
+        mainMenu->setID("gd-reference-main-menu");
         mainMenu->setPosition(CCPointZero);
         auto mainSprite = ButtonSprite::create(
             "IMG", 40, true, "goldFont.fnt", "GJ_button_01.png", 25.f, 0.7f
@@ -90,16 +118,17 @@ class $modify(ReferenceEditorUI, EditorUI) {
         );
         mainButton->setPosition(m_fields->m_mainButtonPosition);
         mainMenu->addChild(mainButton);
-        this->addChild(mainMenu, 10000);
+        sceneRoot->addChild(mainMenu, 100002);
         mainMenu->setVisible(true);
         m_fields->m_mainMenu = mainMenu;
 
         // Opciones desplegables: ocultas hasta pulsar IMG.
         auto controlsMenu = CCMenu::create();
         controlsMenu->setPosition(CCPointZero);
-        auto startX = m_fields->m_mainButtonPosition.x + 92.f;
-        auto rowY = m_fields->m_mainButtonPosition.y;
-        auto colGap = 82.f;
+        controlsMenu->setID("gd-reference-controls-menu");
+        auto startX = m_fields->m_mainButtonPosition.x;
+        auto rowY = m_fields->m_mainButtonPosition.y - 58.f;
+        auto colGap = 92.f;
         auto rowGap = 48.f;
 
         this->addControl(controlsMenu, "AÑADIR", {startX, rowY},
@@ -118,7 +147,7 @@ class $modify(ReferenceEditorUI, EditorUI) {
                          menu_selector(ReferenceEditorUI::onRemoveImage));
 
         controlsMenu->setVisible(false);
-        this->addChild(controlsMenu, 10001);
+        sceneRoot->addChild(controlsMenu, 100001);
         m_fields->m_controlsMenu = controlsMenu;
 
         return true;

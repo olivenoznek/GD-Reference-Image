@@ -134,12 +134,12 @@ class $modify(ReferenceEditorUI, EditorUI) {
         this->addControl(menu, "X", {controlsStartX + 208.f, controlsY},
                          menu_selector(ReferenceEditorUI::onRemoveImage));
 
-        m_moveButtonSprite = ButtonSprite::create(
+        m_fields->m_moveButtonSprite = ButtonSprite::create(
             "MOVER", 30, true, "goldFont.fnt", "GJ_button_01.png", 22.f, 0.62f
         );
         m_moveButtonSprite->setColor(ccc3(170, 170, 170));
         auto moveButton = CCMenuItemSpriteExtra::create(
-            m_moveButtonSprite,
+            m_fields->m_moveButtonSprite,
             this,
             menu_selector(ReferenceEditorUI::onToggleMove)
         );
@@ -167,17 +167,17 @@ class $modify(ReferenceEditorUI, EditorUI) {
     }
 
     void onToggleMove(CCObject*) {
-        m_moveMode = !m_moveMode;
+        m_fields->m_moveMode = !m_fields->m_moveMode;
         if (auto layer = this->getReferenceLayer()) {
-            layer->setMoveEnabled(m_moveMode);
+            layer->setMoveEnabled(m_fields->m_moveMode);
         }
-        if (m_moveButtonSprite) {
-            m_moveButtonSprite->setColor(
-                m_moveMode ? ccc3(90, 235, 110) : ccc3(170, 170, 170)
+        if (m_fields->m_moveButtonSprite) {
+            m_fields->m_moveButtonSprite->setColor(
+                m_fields->m_moveMode ? ccc3(90, 235, 110) : ccc3(170, 170, 170)
             );
         }
         Notification::create(
-            m_moveMode ? "Mover activado" : "Mover desactivado",
+            m_fields->m_moveMode ? "Mover activado" : "Mover desactivado",
             NotificationIcon::Info
         )->show();
     }
@@ -279,16 +279,18 @@ class $modify(ReferenceEditorUI, EditorUI) {
                     return;
                 }
 
-                layer->setMoveEnabled(self->m_moveMode);
+                layer->setMoveEnabled(self->m_fields->m_moveMode);
                 layer->setID("gd-reference-image-overlay");
                 self->addChild(layer, 900);
             }
         );
     }
 
-private:
-    bool m_moveMode = false;
-    ButtonSprite* m_moveButtonSprite = nullptr;
+public:
+    struct Fields {
+        bool m_moveMode = false;
+        ButtonSprite* m_moveButtonSprite = nullptr;
+    };
 };
 
 $on_mod(Loaded) {

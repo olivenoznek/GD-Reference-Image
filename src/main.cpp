@@ -7,8 +7,8 @@
 
 using namespace geode::prelude;
 
-// A separate UI node keeps the reference image out of the level's object data.
-// It also captures touches only when the user touches the image itself.
+// The image stays outside the level's object data. Touches are captured only
+// when move mode is enabled and the user touches the image itself.
 class ReferenceImageLayer : public CCNode, public CCTouchDelegate {
 public:
     static ReferenceImageLayer* create(CCSprite* image) {
@@ -42,8 +42,13 @@ public:
         CCNode::onExit();
     }
 
+    void setMoveEnabled(bool enabled) {
+        m_moveEnabled = enabled;
+        m_dragging = false;
+    }
+
     bool ccTouchBegan(CCTouch* touch, CCEvent*) override {
-        if (!m_image || !m_image->isVisible()) {
+        if (!m_moveEnabled || !m_image || !m_image->isVisible()) {
             return false;
         }
 
@@ -84,6 +89,7 @@ private:
     CCSprite* m_image = nullptr;
     CCPoint m_lastPoint = CCPointZero;
     bool m_dragging = false;
+    bool m_moveEnabled = false;
 };
 
 class $modify(ReferenceEditorUI, EditorUI) {
@@ -115,10 +121,8 @@ class $modify(ReferenceEditorUI, EditorUI) {
         button->setPosition({winSize.width - 38.f, winSize.height - 42.f});
         menu->addChild(button);
 
-        // Put the reference controls in a visible row below the top toolbar.
-        // Keeping them away from the right-side editor buttons avoids overlap.
         auto controlsY = winSize.height - 105.f;
-        auto controlsStartX = winSize.width * 0.50f - 105.f;
+        auto controlsStartX = winSize.width * 0.50f - 130.f;
         this->addControl(menu, "Z+", {controlsStartX, controlsY},
                          menu_selector(ReferenceEditorUI::onZoomIn));
         this->addControl(menu, "Z-", {controlsStartX + 52.f, controlsY},
@@ -129,6 +133,18 @@ class $modify(ReferenceEditorUI, EditorUI) {
                          menu_selector(ReferenceEditorUI::onOpacityDown));
         this->addControl(menu, "X", {controlsStartX + 208.f, controlsY},
                          menu_selector(ReferenceEditorUI::onRemoveImage));
+
+        m_moveButtonSprite = ButtonSprite::create(
+            "MOVER", 30, true, "goldFont.fnt", "GJ_button_01.png", 22.f, 0.62f
+        );
+        m_moveButtonSprite->setColor(ccc3(170, 170, 170));
+        auto moveButton = CCMenuItemSpriteExtra::create(
+            m_moveButtonSprite,
+            this,
+            menu_selector(ReferenceEditorUI::onToggleMove)
+        );
+        moveButton->setPosition({controlsStartX + 260.f, controlsY});
+        menu->addChild(moveButton);
 
         this->addChild(menu, 10000);
         return true;
@@ -148,6 +164,22 @@ class $modify(ReferenceEditorUI, EditorUI) {
         return typeinfo_cast<ReferenceImageLayer*>(
             this->getChildByID("gd-reference-image-overlay")
         );
+    }
+
+    void onToggleMove(CCObject*) {
+        m_moveMode = !m_moveMode;
+        if (auto layer = this->getReferenceLayer()) {
+            layer->setMoveEnabled(m_moveMode);
+        }
+        if (m_moveButtonSprite) {
+            m_moveButtonSprite->setColor(
+                m_moveMode ? ccc3(90, 235, 110) : ccc3(170, 170, 170)
+            );
+        }
+        Notification::create(
+            m_moveMode ? "Mover activado" : "Mover desactivado",
+            NotificationIcon::Info
+        )->show();
     }
 
     void onZoomIn(CCObject*) {
@@ -247,11 +279,16 @@ class $modify(ReferenceEditorUI, EditorUI) {
                     return;
                 }
 
+                layer->setMoveEnabled(self->m_moveMode);
                 layer->setID("gd-reference-image-overlay");
                 self->addChild(layer, 900);
             }
         );
     }
+
+private:
+    bool m_moveMode = false;
+    ButtonSprite* m_moveButtonSprite = nullptr;
 };
 
 $on_mod(Loaded) {

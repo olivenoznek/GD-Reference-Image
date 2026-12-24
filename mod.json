@@ -1,0 +1,11 @@
+{
+  "geode": "v6.0.0",
+  "gd": {
+    "android": "2.2091"
+  },
+  "id": "olivenoznek.gd-reference-image",
+  "name": "Imagen de referencia GD",
+  "version": "v1.0.0",
+  "developer": "olivenoznek",
+  "description": "Herramienta de referencia de imágenes para el editor de Geometry Dash en Android."
+}
